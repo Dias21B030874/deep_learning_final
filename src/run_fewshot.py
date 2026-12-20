@@ -24,7 +24,8 @@ def get_device_dtype():
     if torch.backends.mps.is_available():
         return "mps", torch.bfloat16
     if torch.cuda.is_available():
-        return "cuda", torch.bfloat16
+        dtype = torch.bfloat16 if torch.cuda.get_device_capability(0)[0] >= 8 else torch.float16
+        return "cuda", dtype
     return "cpu", torch.float32
 
 
