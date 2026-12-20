@@ -53,18 +53,18 @@ def _run_inference(text: str) -> str:
     )
 
 
-def _badge(ok: bool, ms: float) -> str:
+def _badge(ok: bool, ms: float | None = None) -> str:
+    if ms is None:
+        return "<div class='triage-badge triage-idle'><span class='dot'></span><span>Ready</span></div>"
     if ok:
         return (
             "<div class='triage-badge triage-ok'>"
-            "<span class='dot'></span>"
-            f"<span>Valid JSON</span><span class='sep'>·</span><span>{ms} ms</span>"
+            f"<span class='dot'></span><span>Valid JSON</span><span class='sep'>·</span><span>{ms} ms</span>"
             "</div>"
         )
     return (
         "<div class='triage-badge triage-err'>"
-        "<span class='dot'></span>"
-        f"<span>Invalid JSON</span><span class='sep'>·</span><span>{ms} ms</span>"
+        f"<span class='dot'></span><span>Invalid JSON</span><span class='sep'>·</span><span>{ms} ms</span>"
         "</div>"
     )
 
@@ -72,7 +72,7 @@ def _badge(ok: bool, ms: float) -> str:
 def analyze(complaint: str):
     text = (complaint or "").strip()
     if not text:
-        return "{}", "", "<div class='triage-badge triage-idle'>Ready</div>", ""
+        return "{}", "", _badge(True, None), ""
     t0 = time.perf_counter()
     raw = _run_inference(text)
     ms = round((time.perf_counter() - t0) * 1000, 1)
@@ -95,7 +95,7 @@ CSS = """
   border-radius: 14px;
   border: 1px solid rgba(148, 163, 184, 0.25);
   background: rgba(15, 118, 110, 0.08);
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 .hero-header h1 {
   margin: 0 0 6px 0 !important;
@@ -108,16 +108,22 @@ CSS = """
   line-height: 1.5;
   opacity: 0.9;
 }
+.status-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-top: 10px;
+  min-height: 30px;
+}
 .triage-badge {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
+  padding: 5px 12px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   border: 1px solid transparent;
-  margin-bottom: 6px;
 }
 .triage-ok {
   color: #5eead4;
@@ -131,26 +137,26 @@ CSS = """
 }
 .triage-idle {
   color: #cbd5e1;
-  background: rgba(148, 163, 184, 0.16);
-  border-color: rgba(148, 163, 184, 0.28);
+  background: rgba(148, 163, 184, 0.14);
+  border-color: rgba(148, 163, 184, 0.25);
 }
 .triage-badge .dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: currentColor;
 }
 .triage-badge .sep { opacity: 0.6; }
 
+#json-box, #json-box .cm-editor, #json-box pre {
+  min-height: 170px !important;
+  border-radius: 10px !important;
+}
 #reply-box textarea {
+  min-height: 108px !important;
   font-size: 14.5px !important;
   line-height: 1.55 !important;
   padding: 12px 14px !important;
-  border-radius: 10px !important;
-}
-#json-box .cm-editor, #json-box pre {
-  font-size: 13.5px !important;
-  line-height: 1.5 !important;
   border-radius: 10px !important;
 }
 #raw-box textarea {
@@ -190,13 +196,11 @@ with gr.Blocks(
             with gr.Row():
                 clear_btn = gr.Button("Clear", scale=1)
                 submit_btn = gr.Button("Analyze", variant="primary", scale=2)
+            with gr.Row(elem_classes=["status-row"]):
+                out_status = gr.HTML(value=_badge(True, None), elem_id="status-box")
             gr.Examples(label="Try an example", examples=EXAMPLES, inputs=inp)
 
         with gr.Column(scale=5):
-            out_status = gr.HTML(
-                value="<div class='triage-badge triage-idle'>Ready</div>",
-                elem_id="status-box",
-            )
             out_json = gr.Code(
                 label="Extracted JSON (4 fields)",
                 language="json",
@@ -222,7 +226,7 @@ with gr.Blocks(
         outputs=[out_json, out_reply, out_status, out_raw],
     )
     clear_btn.click(
-        lambda: ("", "{}", "<div class='triage-badge triage-idle'>Ready</div>", ""),
+        lambda: ("", "{}", _badge(True, None), ""),
         outputs=[inp, out_json, out_status, out_raw],
     )
 
