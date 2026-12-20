@@ -23,6 +23,50 @@ SAMPLE_COMPLAINTS = [
     ("MIXED", "Заказ берген куртка вместо М размер S келіпті, алмастыруға бола ма?"),
 ]
 
+_TEMPLATES = {
+    "ru": {
+        "greeting": "Здравствуйте! Нам жаль, что вы столкнулись с проблемой.",
+        "problem": {
+            "damaged": "Мы зафиксировали обращение о повреждённом товаре.",
+            "wrong_item": "Мы зафиксировали обращение о неверном вложении.",
+            "late_delivery": "Мы зафиксировали обращение о задержке доставки.",
+        },
+        "request": {
+            "refund": "Передали запрос на возврат средств в службу поддержки.",
+            "replacement": "Передали запрос на замену товара в службу поддержки.",
+            "compensation": "Передали запрос на компенсацию в службу поддержки.",
+            "delivery_update": "Проверяем актуальный статус доставки и скоро обновим информацию.",
+            "complaint_only": "Отзыв передан команде качества для проверки.",
+        },
+    },
+    "kk": {
+        "greeting": "Сәлеметсіз бе! Туындаған мәселе үшін кешірім сұраймыз.",
+        "problem": {
+            "damaged": "Тауардың зақымдалғаны туралы өтініш тіркелді.",
+            "wrong_item": "Қате тауар жіберілгені туралы өтініш тіркелді.",
+            "late_delivery": "Жеткізудің кешіккені туралы өтініш тіркелді.",
+        },
+        "request": {
+            "refund": "Қаражатты қайтару сұранысы қолдау қызметіне берілді.",
+            "replacement": "Тауарды ауыстыру сұранысы қолдау қызметіне берілді.",
+            "compensation": "Өтемақы сұранысы қолдау қызметіне берілді.",
+            "delivery_update": "Жеткізу мәртебесі тексерілуде, жаңартуды жақын арада жібереміз.",
+            "complaint_only": "Пікір сапаны бақылау тобына жолданды.",
+        },
+    },
+}
+
+
+def build_polite_reply(pred: dict | None) -> str:
+    """Deterministic template reply (zero hallucinated facts/promises)."""
+    if not isinstance(pred, dict):
+        return "Здравствуйте! Обращение получено и передано оператору для проверки."
+    lang = pred.get("language", "ru")
+    tpl = _TEMPLATES["kk" if lang == "kk" else "ru"]
+    prob = tpl["problem"].get(pred.get("problem_type", ""), "")
+    req = tpl["request"].get(pred.get("customer_request", ""), "")
+    return " ".join(part for part in (tpl["greeting"], prob, req) if part)
+
 
 def get_device_dtype():
     if torch.backends.mps.is_available():
@@ -54,7 +98,9 @@ def predict(model, tokenizer, device: str, text: str, max_new_tokens: int = 160)
     )
     latency_ms = (time.perf_counter() - t0) * 1000
     parsed = parse_prediction(raw)
-    return parsed, raw, latency_ms
+    payload = dict(parsed) if isinstance(parsed, dict) else {}
+    payload["reply"] = build_polite_reply(parsed)
+    return payload, raw, latency_ms
 
 
 def main():
@@ -68,15 +114,15 @@ def main():
 
     if args.examples:
         for lang, text in SAMPLE_COMPLAINTS:
-            parsed, raw, ms = predict(model, tokenizer, device, text)
+            payload, raw, ms = predict(model, tokenizer, device, text)
             print(f"\n[{lang}] {text}")
-            print(json.dumps(parsed, ensure_ascii=False, indent=2) if parsed else f"RAW: {raw}")
+            print(json.dumps(payload, ensure_ascii=False, indent=2) if payload else f"RAW: {raw}")
             print(f"Latency: {ms:.0f} ms")
         return
 
     if args.text:
-        parsed, raw, ms = predict(model, tokenizer, device, args.text)
-        print(json.dumps(parsed, ensure_ascii=False, indent=2) if parsed else f"RAW: {raw}")
+        payload, raw, ms = predict(model, tokenizer, device, args.text)
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
         print(f"Latency: {ms:.0f} ms")
         return
 
@@ -88,8 +134,8 @@ def main():
             break
         if not text:
             break
-        parsed, raw, ms = predict(model, tokenizer, device, text)
-        print(json.dumps(parsed, ensure_ascii=False, indent=2) if parsed else f"RAW: {raw}")
+        payload, raw, ms = predict(model, tokenizer, device, text)
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
         print(f"Latency: {ms:.0f} ms")
 
 

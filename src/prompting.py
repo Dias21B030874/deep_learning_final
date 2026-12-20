@@ -1,4 +1,7 @@
-import json, random, re
+import json
+import random
+import re
+
 import torch
 
 FIELDS = ("product", "problem_type", "customer_request", "language")
@@ -124,12 +127,12 @@ def generate_one(
 
 def parse_prediction(raw_text: str):
     s = raw_text.strip()
-    m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", s, re.S)
+    m = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", s, re.DOTALL)
     if m:
         s = m.group(1).strip()
     try:
         obj = json.loads(s)
-    except Exception:
+    except (json.JSONDecodeError, TypeError, ValueError):
         return None
     if not isinstance(obj, dict):
         return None

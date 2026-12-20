@@ -1,0 +1,83 @@
+name: CI & Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install lightweight CI dependencies
+        run: |
+          pip install --upgrade pip
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install numpy pytest ruff
+
+      - name: Lint with Ruff
+        run: ruff check src/ tests/
+
+      - name: Run unit & data-leakage tests
+        env:
+          PYTHONPATH: .
+        run: python -m pytest -v
+
+      - name: Reproduce evaluation tables
+        run: python3 src/eval.py
+
+  deploy-space:
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.HF_SPACE_REPO != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install huggingface_hub
+        run: pip install huggingface_hub
+
+      - name: Sync Gradio demo to Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_REPO: ${{ vars.HF_SPACE_REPO }}
+        run: |
+          python3 - <<'EOF'
+          import os
+          from huggingface_hub import HfApi
+
+          token = os.environ.get("HF_TOKEN")
+          repo = os.environ.get("HF_SPACE_REPO")
+          if not token or not repo:
+              print("Skipping HF Space sync: secrets/vars not configured.")
+              raise SystemExit(0)
+
+          api = HfApi(token=token)
+          for path_in_repo, local_path in [
+              ("app.py", "app.py"),
+              ("src/prompting.py", "src/prompting.py"),
+              ("src/demo.py", "src/demo.py"),
+          ]:
+              if os.path.exists(local_path):
+                  api.upload_file(
+                      path_or_fileobj=local_path,
+                      path_in_repo=path_in_repo,
+                      repo_id=repo,
+                      repo_type="space",
+                  )
+          print(f"Synced to https://huggingface.co/spaces/{repo}")
+          EOF

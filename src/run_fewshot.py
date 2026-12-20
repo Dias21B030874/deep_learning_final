@@ -1,4 +1,8 @@
-import argparse, json, os, sys, time
+import argparse
+import json
+import os
+import sys
+import time
 from pathlib import Path
 
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
@@ -38,9 +42,11 @@ def main():
     ap.add_argument("--limit", type=int, default=0, help=">0 для быстрого smoke-теста на N строках val")
     args = ap.parse_args()
 
-    train_rows = [json.loads(l) for l in Path("data/train/train.jsonl").open(encoding="utf-8")]
+    with Path("data/train/train.jsonl").open(encoding="utf-8") as f:
+        train_rows = [json.loads(line) for line in f]
     eval_path = Path("data/val/val_gold.jsonl" if args.split == "val" else "data/test/test_gold.jsonl")
-    eval_rows = [json.loads(l) for l in eval_path.open(encoding="utf-8")]
+    with eval_path.open(encoding="utf-8") as f:
+        eval_rows = [json.loads(line) for line in f]
     if args.limit > 0:
         eval_rows = eval_rows[:args.limit]
 

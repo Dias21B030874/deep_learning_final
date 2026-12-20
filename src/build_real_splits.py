@@ -1,6 +1,9 @@
-import json, random, re
+import json
+import random
+import re
 from collections import Counter
 from pathlib import Path
+
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
@@ -13,18 +16,18 @@ VAL_OUT = Path("data/val/val_gold.jsonl")
 TRAIN_REAL_OUT = Path("data/train/train_real.jsonl")
 
 # Строгие правила классов (чтобы убрать шум вроде «не то чтобы» или «жұмыс уақыты»)
-KAZ_DROP = re.compile(r"жұмыс уақыты|мемлекеттік тілде|қазақша түсінбейді|басқасын қарап көру", re.I)
+KAZ_DROP = re.compile(r"жұмыс уақыты|мемлекеттік тілде|қазақша түсінбейді|басқасын қарап көру", re.IGNORECASE)
 
 RU_DAMAGED = re.compile(
-    r"брак\b|бракован|дыр[кч]|порван|рван|сломан|сломал|пятн[оа]|грязн|дефект|разош[её]лс|отвалил|не\s+работа|молния\s+слом|швы\s+крив", re.I
+    r"брак\b|бракован|дыр[кч]|порван|рван|сломан|сломал|пятн[оа]|грязн|дефект|разош[её]лс|отвалил|не\s+работа|молния\s+слом|швы\s+крив", re.IGNORECASE
 )
 RU_WRONG = re.compile(
     r"прислали\s+(не\s+т[оу]|друг)|приш[её]л\s+не\s+тот|пришла\s+не\s+та|пришло\s+не\s+то|"
-    r"вместо\s+\w+\s+прис|перепутал|не\s+тот\s+(цвет|размер|товар)|не\s+ту\s+(модель|вещь)|другой\s+(цвет|размер|товар)", re.I
+    r"вместо\s+\w+\s+прис|перепутал|не\s+тот\s+(цвет|размер|товар)|не\s+ту\s+(модель|вещь)|другой\s+(цвет|размер|товар)", re.IGNORECASE
 )
 RU_LATE = re.compile(
     r"(товар|заказ|посылк\w*)\s+(так\s+и\s+)?не\s+(приш[её]л|пришла|пришло|дош[её]л|дошла|получ)|"
-    r"так\s+и\s+не\s+(приш[её]л|пришла|пришло|дош[её]л|дошла|получил)|очень\s+долг\w*\s+доставк|задерж\w*\s+доставк|потерял\w*\s+посылк", re.I
+    r"так\s+и\s+не\s+(приш[её]л|пришла|пришло|дош[её]л|дошла|получил)|очень\s+долг\w*\s+доставк|задерж\w*\s+доставк|потерял\w*\s+посылк", re.IGNORECASE
 )
 
 PROD_RULES = [
@@ -43,19 +46,19 @@ PROD_RULES = [
 
 def label_product(t: str) -> str:
     for cat, pat in PROD_RULES:
-        if re.search(pat, t, re.I):
+        if re.search(pat, t, re.IGNORECASE):
             return cat
     return "unknown"
 
 def label_request(t: str) -> str:
-    if re.search(r"компенс|возместит|өтемақы", t, re.I):
+    if re.search(r"компенс|возместит|өтемақы", t, re.IGNORECASE):
         return "compensation"
-    if re.search(r"заменит|поменяй|обменя|пришлите\s+друг|вышлите\s+нов|нужна\s+замена|ауыстырып\s+бер", t, re.I):
+    if re.search(r"заменит|поменяй|обменя|пришлите\s+друг|вышлите\s+нов|нужна\s+замена|ауыстырып\s+бер", t, re.IGNORECASE):
         return "replacement"
-    if re.search(r"где\s+(мо\w+\s+)?(посылк|заказ|товар)|когда\s+(прид|достав)|дайте\s+информаци|қашан\s+(кел|жет)|\bқайда\b", t, re.I):
+    if re.search(r"где\s+(мо\w+\s+)?(посылк|заказ|товар)|когда\s+(прид|достав)|дайте\s+информаци|қашан\s+(кел|жет)|\bқайда\b", t, re.IGNORECASE):
         return "delivery_update"
-    resolved = re.search(r"(деньги\s+вернули|вернули\s+деньги|вернули\s+средства|принял\s+возврат)", t, re.I)
-    if re.search(r"верните\s+деньг|вернуть\s+деньг|прошу\s+возврат|хочу\s+вернуть|оформи\w*\s+возврат|подал\w*\s+на\s+возврат|деньги\s+не\s+вернул|қайтарам|қайтарып\s+бер|ақша\w*\s+қайтар", t, re.I) and not resolved:
+    resolved = re.search(r"(деньги\s+вернули|вернули\s+деньги|вернули\s+средства|принял\s+возврат)", t, re.IGNORECASE)
+    if re.search(r"верните\s+деньг|вернуть\s+деньг|прошу\s+возврат|хочу\s+вернуть|оформи\w*\s+возврат|подал\w*\s+на\s+возврат|деньги\s+не\s+вернул|қайтарам|қайтарып\s+бер|ақша\w*\s+қайтар", t, re.IGNORECASE) and not resolved:
         return "refund"
     return "complaint_only"
 

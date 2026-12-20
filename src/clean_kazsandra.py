@@ -1,6 +1,8 @@
-import json, re
+import json
+import re
 from collections import Counter
 from pathlib import Path
+
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
@@ -12,30 +14,30 @@ OUT_PATH = RAW_DIR / "kazsandra_clean.jsonl"
 RE_DAMAGED = re.compile(
     r"сынық|сынып|сынды|істемей|истемей|жасамай|бүлінген|заряд\s*(алмай|бермей)|езіліп|жыртық|жыртыл|ақау|"
     r"сломал|сломан|не\s+работа|не\s+включа|не\s+заряжа|разбит|трещин|порван|дефект|пот[её]к|протека|"
-    r"брак\s*(товар|тауар|зат|кел|екен|шық)", re.I
+    r"брак\s*(товар|тауар|зат|кел|екен|шық)", re.IGNORECASE
 )
 RE_WRONG = re.compile(
     r"басқа\s*(товар|тауар|зат|модель|түс|размер|нәрсе)|орнына\s+(басқа|бөлек|өзге)|ауысып|қате\s+сал|басқасын|"
-    r"не\s+тот|не\s+та\b|другой\s+(цвет|размер|товар)|вместо\s|перепутал", re.I
+    r"не\s+тот|не\s+та\b|другой\s+(цвет|размер|товар)|вместо\s|перепутал", re.IGNORECASE
 )
 RE_LATE = re.compile(
     r"кешік|кешіг|жоғал|ұзақ\s+(күт|кел|жет)|"
     r"(зат\w*|товар\w*|тауар\w*|заказ\w*|тапсырыс\w*|посылк\w*)\s+[\w\s]{0,20}(келмеді|келмей|жетпеді|жетпей)|"
-    r"задерж|опозда|долго\s+(ш[её]л|шла|шло|шли|вез|едет|ждат|доставля)|не\s+(приш[её]л|пришла|доставил)|потерял", re.I
+    r"задерж|опозда|долго\s+(ш[её]л|шла|шло|шли|вез|едет|ждат|доставля)|не\s+(приш[её]л|пришла|доставил)|потерял", re.IGNORECASE
 )
 NOISE = re.compile(
     r"қосымша|приложени|программ|ойын\b|игр[аыуе]\b|обновлен|жаңарт|парол|логин|\bsms\b|\bсмс\b|тіркел|вылетает|скачат|жүкте|"
     r"сериал|фильм|официант|ресторан|кафе\b|қонақ\s*үй|отель|такси|водитель|тариф|мегабайт|кредит|ипотек|банкомат|"
-    r"теле\s*2|tele2|beeline|билайн|актив|activ|altel|алтел|интернет|қуырдақ|ауызашар|марвин|меломан", re.I
+    r"теле\s*2|tele2|beeline|билайн|актив|activ|altel|алтел|интернет|қуырдақ|ауызашар|марвин|меломан", re.IGNORECASE
 )
 ECOM = re.compile(
     r"тауар|товар|затым|заттар|заказ|тапсырыс|посылк|жеткіз|доставк|курьер|сатушы|саудагер|почт|пошта|"
     r"каспи|kaspi|wildberries|озон|ozon|temu|aliexpress|pinduoduo|taobao|коробк|қаптама|"
-    r"размер|өлшем|киім|көйлек|шалбар|аяқ\s*киім|кроссов|сапог|ботинк|чехол|зарядк|наушник|құлаққап|пауэрбанк|блендер|тостер|шампун", re.I
+    r"размер|өлшем|киім|көйлек|шалбар|аяқ\s*киім|кроссов|сапог|ботинк|чехол|зарядк|наушник|құлаққап|пауэрбанк|блендер|тостер|шампун", re.IGNORECASE
 )
-KK_CHARS = re.compile(r"[әғқңөұүһі]", re.I)
-KK_WORDS = re.compile(r"\b(жоқ|емес|өте|нашар|жақсы|зат|келді|болды|алдым|берді|үшін|керек|бар|деп|мен|сіз)\b", re.I)
-RU_WORDS = re.compile(r"\b(очень|товар|приш[её]л|пришла|заказ|деньги|возврат|просто|вообще|работает|качество|нет|но|или|для)\b", re.I)
+KK_CHARS = re.compile(r"[әғқңөұүһі]", re.IGNORECASE)
+KK_WORDS = re.compile(r"\b(жоқ|емес|өте|нашар|жақсы|зат|келді|болды|алдым|берді|үшін|керек|бар|деп|мен|сіз)\b", re.IGNORECASE)
+RU_WORDS = re.compile(r"\b(очень|товар|приш[её]л|пришла|заказ|деньги|возврат|просто|вообще|работает|качество|нет|но|или|для)\b", re.IGNORECASE)
 
 def read_csv_auto(p: Path) -> pd.DataFrame:
     line = p.open("r", encoding="utf-8", errors="ignore").readline()
@@ -50,7 +52,7 @@ def guess_lang(t: str) -> str:
 def guess_prob(t: str):
     if RE_DAMAGED.search(t): return "damaged"
     if RE_WRONG.search(t): return "wrong_item"
-    if RE_LATE.search(t) and not re.search(r"сай\s+келме|сәйкес\s+келме|шақ\s+келме|ақша\w*\s+жетпе", t, re.I):
+    if RE_LATE.search(t) and not re.search(r"сай\s+келме|сәйкес\s+келме|шақ\s+келме|ақша\w*\s+жетпе", t, re.IGNORECASE):
         return "late_delivery"
     return None
 
@@ -76,7 +78,7 @@ for p in sorted(RAW_DIR.rglob("*.csv")):
         if not (20 <= len(t) <= 1500): continue
         low = t.lower()
         if low in seen or low in test_set or NOISE.search(t): continue
-        if dname == "mapping" and not re.search(r"посылк|почт|пошта|курьер|доставк|жеткіз|тапсырыс|заказ|тауар|товар", t, re.I):
+        if dname == "mapping" and not re.search(r"посылк|почт|пошта|курьер|доставк|жеткіз|тапсырыс|заказ|тауар|товар", t, re.IGNORECASE):
             continue
         if dname == "market" and not ECOM.search(t):
             continue

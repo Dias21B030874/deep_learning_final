@@ -1,19 +1,32 @@
-import argparse, json, sys, time
+import argparse
+import json
+import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import numpy as np
 import torch
+from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
 from torch.utils.data import Dataset
 from tqdm import tqdm
 from transformers import (
-    AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig,
-    Trainer, TrainingArguments, set_seed,
+    AutoModelForCausalLM,
+    AutoTokenizer,
+    BitsAndBytesConfig,
+    Trainer,
+    TrainingArguments,
+    set_seed,
 )
-from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
 
-from src.prompting import build_messages, generate_one, label_to_json, parse_prediction, score_one
+from src.prompting import (
+    build_messages,
+    generate_one,
+    label_to_json,
+    parse_prediction,
+    score_one,
+)
 
 MODEL_ID = "Qwen/Qwen2.5-1.5B-Instruct"
 TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
