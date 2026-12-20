@@ -55,14 +55,24 @@ def _run_inference(text: str) -> str:
 
 def _badge(ok: bool, ms: float) -> str:
     if ok:
-        return f"<span style='color:#0f766e;font-weight:600'>Valid JSON</span> · {ms} ms"
-    return f"<span style='color:#b91c1c;font-weight:600'>Invalid JSON</span> · {ms} ms"
+        return (
+            "<div class='triage-badge triage-ok'>"
+            "<span class='dot'></span>"
+            f"<span>Valid JSON</span><span class='sep'>·</span><span>{ms} ms</span>"
+            "</div>"
+        )
+    return (
+        "<div class='triage-badge triage-err'>"
+        "<span class='dot'></span>"
+        f"<span>Invalid JSON</span><span class='sep'>·</span><span>{ms} ms</span>"
+        "</div>"
+    )
 
 
 def analyze(complaint: str):
     text = (complaint or "").strip()
     if not text:
-        return "{}", "", "—", ""
+        return "{}", "", "<div class='triage-badge triage-idle'>Ready</div>", ""
     t0 = time.perf_counter()
     raw = _run_inference(text)
     ms = round((time.perf_counter() - t0) * 1000, 1)
@@ -75,10 +85,82 @@ def analyze(complaint: str):
 
 
 CSS = """
-.gradio-container { max-width: 1180px !important; }
-#status-box { font-size: 14px; }
-#reply-box textarea { background: #f8fafc; }
-#json-box pre { font-size: 13px; }
+.gradio-container {
+  max-width: 1200px !important;
+  margin: 0 auto !important;
+  padding-top: 18px !important;
+}
+.hero-header {
+  padding: 16px 20px;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 118, 110, 0.08);
+  margin-bottom: 14px;
+}
+.hero-header h1 {
+  margin: 0 0 6px 0 !important;
+  font-size: 24px !important;
+  line-height: 1.25 !important;
+}
+.hero-sub {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  opacity: 0.9;
+}
+.triage-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  margin-bottom: 6px;
+}
+.triage-ok {
+  color: #5eead4;
+  background: rgba(15, 118, 110, 0.22);
+  border-color: rgba(94, 234, 212, 0.35);
+}
+.triage-err {
+  color: #fca5a5;
+  background: rgba(185, 28, 28, 0.24);
+  border-color: rgba(252, 165, 165, 0.35);
+}
+.triage-idle {
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(148, 163, 184, 0.28);
+}
+.triage-badge .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.triage-badge .sep { opacity: 0.6; }
+
+#reply-box textarea {
+  font-size: 14.5px !important;
+  line-height: 1.55 !important;
+  padding: 12px 14px !important;
+  border-radius: 10px !important;
+}
+#json-box .cm-editor, #json-box pre {
+  font-size: 13.5px !important;
+  line-height: 1.5 !important;
+  border-radius: 10px !important;
+}
+#raw-box textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important;
+  font-size: 12.5px !important;
+  line-height: 1.45 !important;
+}
+.gr-examples .table-wrap {
+  border-radius: 10px !important;
+}
 footer { display: none !important; }
 """
 
@@ -87,15 +169,18 @@ with gr.Blocks(
     theme=gr.themes.Soft(primary_hue="teal", neutral_hue="slate"),
     css=CSS,
 ) as demo:
-    gr.Markdown(
-        "# KZ / RU E-commerce Complaint Triage\n"
-        "**Model:** `Qwen/Qwen2.5-1.5B-Instruct` + LoRA (`r=32`) · "
-        "**Test:** `field_acc 0.881` · `exact_match 0.646` · `valid_json 1.00`\n\n"
-        "Two-stage pipeline: the LoRA model extracts strict JSON over four fields; "
-        "the customer reply is a deterministic template with no invented facts or promises."
+    gr.HTML(
+        "<div class='hero-header'>"
+        "<h1>KZ / RU E-commerce Complaint Triage</h1>"
+        "<p class='hero-sub'>"
+        "<b>Model:</b> <code>Qwen/Qwen2.5-1.5B-Instruct</code> + LoRA (<code>r=32</code>) · "
+        "<b>Test:</b> <code>field_acc 0.881</code> · <code>exact_match 0.646</code> · <code>valid_json 1.00</code><br>"
+        "Two-stage pipeline: LoRA extracts strict 4-field JSON; the reply is a deterministic template without invented facts."
+        "</p>"
+        "</div>"
     )
 
-    with gr.Row():
+    with gr.Row(equal_height=False):
         with gr.Column(scale=5):
             inp = gr.Textbox(
                 label="Complaint text (RU / KK / mixed)",
@@ -103,12 +188,15 @@ with gr.Blocks(
                 placeholder="Paste a customer complaint here...",
             )
             with gr.Row():
-                clear_btn = gr.Button("Clear")
-                submit_btn = gr.Button("Analyze", variant="primary")
+                clear_btn = gr.Button("Clear", scale=1)
+                submit_btn = gr.Button("Analyze", variant="primary", scale=2)
             gr.Examples(label="Try an example", examples=EXAMPLES, inputs=inp)
 
         with gr.Column(scale=5):
-            out_status = gr.HTML(value="—", elem_id="status-box")
+            out_status = gr.HTML(
+                value="<div class='triage-badge triage-idle'>Ready</div>",
+                elem_id="status-box",
+            )
             out_json = gr.Code(
                 label="Extracted JSON (4 fields)",
                 language="json",
@@ -116,12 +204,17 @@ with gr.Blocks(
             )
             out_reply = gr.Textbox(
                 label="Customer reply draft (template)",
-                lines=3,
+                lines=4,
                 elem_id="reply-box",
                 interactive=False,
             )
             with gr.Accordion("Raw model output", open=False):
-                out_raw = gr.Textbox(label="Raw output", lines=3)
+                out_raw = gr.Textbox(
+                    show_label=False,
+                    lines=3,
+                    elem_id="raw-box",
+                    interactive=False,
+                )
 
     submit_btn.click(
         analyze,
@@ -129,8 +222,8 @@ with gr.Blocks(
         outputs=[out_json, out_reply, out_status, out_raw],
     )
     clear_btn.click(
-        lambda: ("", "{}", "", "—", ""),
-        outputs=[inp, out_json, out_reply, out_status, out_raw],
+        lambda: ("", "{}", "<div class='triage-badge triage-idle'>Ready</div>", ""),
+        outputs=[inp, out_json, out_status, out_raw],
     )
 
 if __name__ == "__main__":
