@@ -20,9 +20,10 @@ _MODEL = None
 _TOKENIZER = None
 
 EXAMPLES = [
-    ["Мне прислали разбитый телефон. Хочу вернуть деньги."],
-    ["Тапсырысым уақытында келген жоқ, қашан келеді?"],
-    ["Мен заказ бердім, но товар не пришёл, қайтаруға бола ма?"],
+    ["Привезли наушники со сломанным креплением и без амбушюр, верните деньги пожалуйста."],
+    ["Тапсырысым 6 күнге кешігіп жатыр, курьер мүлде хабарласпайды, қашан келеді?"],
+    ["Заказ берген куртка вместо М размер S келіпті, алмастыруға бола ма?"],
+    ["Крем баночкасы жарылып келіпті, коробкасы да бүлінген. Компенсация қарастырылған ба?"],
 ]
 
 
@@ -55,44 +56,58 @@ def _run_inference(text: str) -> str:
 def analyze(complaint: str):
     text = (complaint or "").strip()
     if not text:
-        return "{}", "", 0.0, ""
+        return "{}", "", "—", ""
     t0 = time.perf_counter()
     raw = _run_inference(text)
     ms = round((time.perf_counter() - t0) * 1000, 1)
     parsed = parse_prediction(raw)
-    result = dict(parsed) if isinstance(parsed, dict) else {"error": "invalid_json"}
-    result["reply"] = build_polite_reply(parsed)
-    return json.dumps(result, ensure_ascii=False, indent=2), result["reply"], ms, raw
+    if isinstance(parsed, dict):
+        status = f"Schema OK · {ms} ms"
+        result = dict(parsed)
+    else:
+        status = f"Invalid JSON · {ms} ms"
+        result = {"error": "invalid_json"}
+    reply = build_polite_reply(parsed)
+    return json.dumps(result, ensure_ascii=False, indent=2), reply, status, raw
 
 
-with gr.Blocks(title="Multilingual Customer Complaint Analysis") as demo:
+with gr.Blocks(
+    title="KZ/RU Complaint Triage · Qwen2.5-1.5B LoRA",
+    theme=gr.themes.Soft(primary_hue="teal", neutral_hue="slate"),
+) as demo:
     gr.Markdown(
-        "# Multilingual Customer Complaint Analysis\n"
-        "`Qwen/Qwen2.5-1.5B-Instruct` · LoRA `r=32`"
+        "# KZ / RU E-commerce Complaint Triage\n"
+        "**Model:** `Qwen/Qwen2.5-1.5B-Instruct` + LoRA (`r=32`) · "
+        "**Test metrics:** `field_acc = 0.881` · `exact_match = 0.646` · `valid_json = 1.00`\n\n"
+        "Двухэтапный пайплайн: **LoRA** извлекает строгий JSON по 4 полям, "
+        "а вежливый ответ формируется **детерминированным шаблоном** (без выдуманных фактов и обещаний)."
     )
+
     with gr.Row():
-        with gr.Column():
+        with gr.Column(scale=5):
             inp = gr.Textbox(
-                label="Customer complaint",
-                lines=4,
-                placeholder="Введите жалобу на RU, KK или смешанном языке...",
+                label="Текст жалобы (RU / KK / mixed)",
+                lines=5,
+                placeholder="Вставьте обращение клиента...",
             )
             with gr.Row():
-                clear_btn = gr.Button("Clear")
-                submit_btn = gr.Button("Submit", variant="primary")
-            gr.Examples(examples=EXAMPLES, inputs=inp)
-        with gr.Column():
-            out_json = gr.Code(label="Structured JSON + Reply", language="json")
-            out_reply = gr.Textbox(label="Polite reply", lines=3)
-            out_ms = gr.Number(label="Latency (ms)")
-            out_raw = gr.Textbox(label="Raw model output", lines=2)
+                clear_btn = gr.Button("Очистить")
+                submit_btn = gr.Button("Разобрать жалобу", variant="primary")
+            gr.Examples(label="Примеры обращений", examples=EXAMPLES, inputs=inp)
+
+        with gr.Column(scale=5):
+            out_status = gr.Textbox(label="Статус и задержка", interactive=False)
+            out_json = gr.Code(label="Извлечённый JSON (4 поля)", language="json")
+            out_reply = gr.Textbox(label="Черновик ответа клиенту (шаблон)", lines=3)
+            with gr.Accordion("Raw model output", open=False):
+                out_raw = gr.Textbox(label="Сырой вывод модели", lines=3)
 
     submit_btn.click(
-        analyze, inputs=inp, outputs=[out_json, out_reply, out_ms, out_raw]
+        analyze, inputs=inp, outputs=[out_json, out_reply, out_status, out_raw]
     )
     clear_btn.click(
-        lambda: ("", "{}", "", 0.0, ""),
-        outputs=[inp, out_json, out_reply, out_ms, out_raw],
+        lambda: ("", "{}", "", "—", ""),
+        outputs=[inp, out_json, out_reply, out_status, out_raw],
     )
 
 if __name__ == "__main__":
