@@ -1,0 +1,2 @@
+setup,seeds,json_hallucination_rate,format_error_rate,lang_mismatch_rate
+fewshot,3,0.677 ± 0.124,0.063 ± 0.011,0.158 ± 0.023

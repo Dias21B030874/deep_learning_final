@@ -1,0 +1,4 @@
+setup,seed,n,json_hallucination_rate,format_error_rate,lang_mismatch_rate,invalid_json_cnt,out_of_set_cnt,unsupported_req_cnt,fabricated_prod_cnt
+fewshot,42,158,0.8101,0.0696,0.1392,0,11,91,82
+fewshot,43,158,0.5633,0.0696,0.1835,0,11,78,29
+fewshot,44,158,0.6582,0.0506,0.1519,0,8,93,43
