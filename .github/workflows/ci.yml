@@ -32,7 +32,7 @@ jobs:
       - name: Run unit & data-leakage tests
         env:
           PYTHONPATH: .
-        run: python -m pytest -v
+        run: python -m pytest tests/ -v
 
       - name: Reproduce evaluation tables
         run: python3 src/eval.py
