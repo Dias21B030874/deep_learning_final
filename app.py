@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import gradio as gr
+
 from src.demo import build_polite_reply, load_model
 from src.prompting import build_messages, generate_one, parse_prediction
 
