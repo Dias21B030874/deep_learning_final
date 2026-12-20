@@ -53,6 +53,12 @@ def _run_inference(text: str) -> str:
     )
 
 
+def _badge(ok: bool, ms: float) -> str:
+    if ok:
+        return f"<span style='color:#0f766e;font-weight:600'>Valid JSON</span> · {ms} ms"
+    return f"<span style='color:#b91c1c;font-weight:600'>Invalid JSON</span> · {ms} ms"
+
+
 def analyze(complaint: str):
     text = (complaint or "").strip()
     if not text:
@@ -61,49 +67,66 @@ def analyze(complaint: str):
     raw = _run_inference(text)
     ms = round((time.perf_counter() - t0) * 1000, 1)
     parsed = parse_prediction(raw)
-    if isinstance(parsed, dict):
-        status = f"Schema OK · {ms} ms"
-        result = dict(parsed)
-    else:
-        status = f"Invalid JSON · {ms} ms"
-        result = {"error": "invalid_json"}
-    reply = build_polite_reply(parsed)
+    ok = isinstance(parsed, dict)
+    result = dict(parsed) if ok else {"error": "invalid_json"}
+    reply = build_polite_reply(parsed) if ok else ""
+    status = _badge(ok, ms)
     return json.dumps(result, ensure_ascii=False, indent=2), reply, status, raw
 
+
+CSS = """
+.gradio-container { max-width: 1180px !important; }
+#status-box { font-size: 14px; }
+#reply-box textarea { background: #f8fafc; }
+#json-box pre { font-size: 13px; }
+footer { display: none !important; }
+"""
 
 with gr.Blocks(
     title="KZ/RU Complaint Triage · Qwen2.5-1.5B LoRA",
     theme=gr.themes.Soft(primary_hue="teal", neutral_hue="slate"),
+    css=CSS,
 ) as demo:
     gr.Markdown(
         "# KZ / RU E-commerce Complaint Triage\n"
         "**Model:** `Qwen/Qwen2.5-1.5B-Instruct` + LoRA (`r=32`) · "
-        "**Test metrics:** `field_acc = 0.881` · `exact_match = 0.646` · `valid_json = 1.00`\n\n"
-        "Двухэтапный пайплайн: **LoRA** извлекает строгий JSON по 4 полям, "
-        "а вежливый ответ формируется **детерминированным шаблоном** (без выдуманных фактов и обещаний)."
+        "**Test:** `field_acc 0.881` · `exact_match 0.646` · `valid_json 1.00`\n\n"
+        "Two-stage pipeline: the LoRA model extracts strict JSON over four fields; "
+        "the customer reply is a deterministic template with no invented facts or promises."
     )
 
     with gr.Row():
         with gr.Column(scale=5):
             inp = gr.Textbox(
-                label="Текст жалобы (RU / KK / mixed)",
-                lines=5,
-                placeholder="Вставьте обращение клиента...",
+                label="Complaint text (RU / KK / mixed)",
+                lines=6,
+                placeholder="Paste a customer complaint here...",
             )
             with gr.Row():
-                clear_btn = gr.Button("Очистить")
-                submit_btn = gr.Button("Разобрать жалобу", variant="primary")
-            gr.Examples(label="Примеры обращений", examples=EXAMPLES, inputs=inp)
+                clear_btn = gr.Button("Clear")
+                submit_btn = gr.Button("Analyze", variant="primary")
+            gr.Examples(label="Try an example", examples=EXAMPLES, inputs=inp)
 
         with gr.Column(scale=5):
-            out_status = gr.Textbox(label="Статус и задержка", interactive=False)
-            out_json = gr.Code(label="Извлечённый JSON (4 поля)", language="json")
-            out_reply = gr.Textbox(label="Черновик ответа клиенту (шаблон)", lines=3)
+            out_status = gr.HTML(value="—", elem_id="status-box")
+            out_json = gr.Code(
+                label="Extracted JSON (4 fields)",
+                language="json",
+                elem_id="json-box",
+            )
+            out_reply = gr.Textbox(
+                label="Customer reply draft (template)",
+                lines=3,
+                elem_id="reply-box",
+                interactive=False,
+            )
             with gr.Accordion("Raw model output", open=False):
-                out_raw = gr.Textbox(label="Сырой вывод модели", lines=3)
+                out_raw = gr.Textbox(label="Raw output", lines=3)
 
     submit_btn.click(
-        analyze, inputs=inp, outputs=[out_json, out_reply, out_status, out_raw]
+        analyze,
+        inputs=inp,
+        outputs=[out_json, out_reply, out_status, out_raw],
     )
     clear_btn.click(
         lambda: ("", "{}", "", "—", ""),
