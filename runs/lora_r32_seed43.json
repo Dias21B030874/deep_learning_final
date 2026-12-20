@@ -1,0 +1,37 @@
+{
+  "tag": "lora_r32_seed43",
+  "method": "lora",
+  "r": 32,
+  "seed": 43,
+  "trainable_params": 36929536,
+  "total_params": 1580643840,
+  "train_loss": 0.0486,
+  "train_time_sec": 399.9,
+  "peak_vram_gb": 7.24,
+  "eval": {
+    "val": {
+      "field_accuracy": 0.9107142857142857,
+      "valid_json": 1.0,
+      "exact_match": 0.7040816326530612,
+      "acc_product": 0.8877551020408163,
+      "acc_problem_type": 0.9081632653061225,
+      "acc_customer_request": 0.8571428571428571,
+      "acc_language": 0.9897959183673469,
+      "invalid_value_rows": 0,
+      "eval_time_sec": 252.4,
+      "latency_ms": 2575.2
+    },
+    "test": {
+      "field_accuracy": 0.865506329113924,
+      "valid_json": 1.0,
+      "exact_match": 0.620253164556962,
+      "acc_product": 0.8291139240506329,
+      "acc_problem_type": 0.8227848101265823,
+      "acc_customer_request": 0.879746835443038,
+      "acc_language": 0.930379746835443,
+      "invalid_value_rows": 0,
+      "eval_time_sec": 417.9,
+      "latency_ms": 2645.1
+    }
+  }
+}

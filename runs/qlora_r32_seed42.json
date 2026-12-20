@@ -1,0 +1,37 @@
+{
+  "tag": "qlora_r32_seed42",
+  "method": "qlora",
+  "r": 32,
+  "seed": 42,
+  "trainable_params": 36929536,
+  "total_params": 1580643840,
+  "train_loss": 0.0488,
+  "train_time_sec": 537.5,
+  "peak_vram_gb": 6.16,
+  "eval": {
+    "val": {
+      "field_accuracy": 0.9005102040816326,
+      "valid_json": 1.0,
+      "exact_match": 0.6632653061224489,
+      "acc_product": 0.8877551020408163,
+      "acc_problem_type": 0.8877551020408163,
+      "acc_customer_request": 0.8367346938775511,
+      "acc_language": 0.9897959183673469,
+      "invalid_value_rows": 0,
+      "eval_time_sec": 342.6,
+      "latency_ms": 3496.1
+    },
+    "test": {
+      "field_accuracy": 0.865506329113924,
+      "valid_json": 1.0,
+      "exact_match": 0.6075949367088608,
+      "acc_product": 0.810126582278481,
+      "acc_problem_type": 0.8481012658227848,
+      "acc_customer_request": 0.8734177215189873,
+      "acc_language": 0.930379746835443,
+      "invalid_value_rows": 3,
+      "eval_time_sec": 552.5,
+      "latency_ms": 3497.0
+    }
+  }
+}

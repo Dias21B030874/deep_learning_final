@@ -1,0 +1,25 @@
+{
+  "tag": "lora_r8_seed42",
+  "method": "lora",
+  "r": 8,
+  "seed": 42,
+  "trainable_params": 9232384,
+  "total_params": 1552946688,
+  "train_loss": 0.063,
+  "train_time_sec": 394.8,
+  "peak_vram_gb": 6.74,
+  "eval": {
+    "val": {
+      "field_accuracy": 0.8571428571428571,
+      "valid_json": 1.0,
+      "exact_match": 0.5612244897959183,
+      "acc_product": 0.8775510204081632,
+      "acc_problem_type": 0.8571428571428571,
+      "acc_customer_request": 0.7040816326530612,
+      "acc_language": 0.9897959183673469,
+      "invalid_value_rows": 2,
+      "eval_time_sec": 246.6,
+      "latency_ms": 2516.5
+    }
+  }
+}
